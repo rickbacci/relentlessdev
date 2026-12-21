@@ -1,0 +1,250 @@
+import fs from "node:fs";
+import path from "node:path";
+import { test, expect } from "@playwright/test";
+
+const PHONE = /\b\d{3}[-.\s]?\d{3}[-.\s]?\d{4}\b/;
+const EMAIL = "rick@relentlessdev.dev";
+
+function walk(dir) {
+  const files = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...walk(full));
+    else files.push(full);
+  }
+  return files;
+}
+
+function track(page) {
+  const problems = { console: [], page: [], missing: [] };
+  page.on("console", (msg) => {
+    if (msg.type() === "error") problems.console.push(msg.text());
+  });
+  page.on("pageerror", (error) => {
+    problems.page.push(String(error));
+  });
+  page.on("response", (response) => {
+    if (response.status() === 404) problems.missing.push(response.url());
+  });
+  page.on("requestfailed", (request) => {
+    problems.missing.push(`${request.url()} (${request.failure()?.errorText || "failed"})`);
+  });
+  return problems;
+}
+
+function expectClean(problems) {
+  expect(problems.console, problems.console.join("\n")).toEqual([]);
+  expect(problems.page, problems.page.join("\n")).toEqual([]);
+  expect(problems.missing, problems.missing.join("\n")).toEqual([]);
+}
+
+async function expectNoOverflow(page) {
+  await page.evaluate(() => document.fonts.ready);
+  const extra = await page.evaluate(() => {
+    const root = document.documentElement;
+    const body = document.body;
+    return Math.max(root.scrollWidth - root.clientWidth, body.scrollWidth - body.clientWidth);
+  });
+  expect(extra).toBeLessThanOrEqual(1);
+}
+
+test("published assets respond 200", async ({ request }) => {
+  for (const asset of ["/", "/styles.css", "/site.js", "/favicon.svg", "/robots.txt"]) {
+    const response = await request.get(asset);
+    expect(response.status(), asset).toBe(200);
+    expect((await response.body()).length, asset).toBeGreaterThan(0);
+  }
+});
+
+test("security headers are present", async ({ request }) => {
+  const file = fs.readFileSync("public/_headers", "utf8");
+  expect(file).toContain("Content-Security-Policy:");
+  expect(file).toContain("default-src 'self'");
+  expect(file).toContain("upgrade-insecure-requests");
+  expect(file).toContain("Strict-Transport-Security:");
+  expect(file).toContain("max-age=31536000");
+  expect(file).toContain("X-Frame-Options: DENY");
+  expect(file).toContain("X-Content-Type-Options: nosniff");
+  expect(file).toContain("Referrer-Policy: strict-origin-when-cross-origin");
+  expect(file).toContain("Permissions-Policy:");
+
+  const response = await request.get("/");
+  const headers = response.headers();
+  expect(headers["x-frame-options"]).toBe("DENY");
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+  expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+  expect(headers["strict-transport-security"]).toContain("max-age=31536000");
+  expect(headers["permissions-policy"]).toContain("camera=()");
+  const csp = headers["content-security-policy"];
+  expect(csp).toContain("default-src 'self'");
+  expect(csp).toContain("script-src 'self'");
+  expect(csp).toContain("style-src 'self'");
+  expect(csp).toContain("font-src 'self'");
+  expect(csp).not.toContain("upgrade-insecure-requests");
+});
+
+test("public contains only site files", () => {
+  const files = walk("public").map((file) => file.split(path.sep).join("/"));
+  const banned = ["MEMORY.md", "package.json", "package-lock.json", "site.spec.js"];
+  expect(files.length).toBeGreaterThan(0);
+  for (const file of files) {
+    expect(banned, file).not.toContain(path.posix.basename(file));
+    expect(file).not.toMatch(/\/tests\//);
+    expect(file).not.toMatch(/\.github/);
+  }
+  for (const required of [
+    "public/index.html",
+    "public/styles.css",
+    "public/site.js",
+    "public/favicon.svg",
+    "public/robots.txt",
+    "public/_headers",
+  ]) {
+    expect(files.some((file) => file.endsWith(required))).toBe(true);
+  }
+
+  const phoneSources = files.filter((file) => /\.(html|css|js|svg|txt)$/.test(file) || file.endsWith("/_headers"));
+  for (const file of phoneSources) {
+    expect(fs.readFileSync(file, "utf8"), file).not.toMatch(PHONE);
+  }
+});
+
+test("renders the locked page without errors or overflow", async ({ page }) => {
+  const problems = track(page);
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+
+  await expect(page).toHaveTitle(/RelentlessDev/);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /.+/);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://relentlessdev.dev/");
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", /.+/);
+  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", /.+/);
+  await expect(page.locator('meta[property="og:type"]')).toHaveAttribute("content", "website");
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", "https://relentlessdev.dev/");
+
+  await expect(page.getByRole("heading", { level: 1, name: /actually use/i })).toBeVisible();
+  await expect(page.getByText("Sample layout", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Website Rebuilds" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Custom Web Apps & Rails Tools" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bot-Ready Data & Automation" })).toBeVisible();
+  await expect(page.getByText("Fast, mobile-first 3–5 pages").first()).toBeVisible();
+  await expect(page.getByText("Rails 8 apps, hosted cleanly")).toBeVisible();
+  await expect(page.getByText("AI workflow automation")).toBeVisible();
+  await expect(page.getByText("$1,200")).toBeVisible();
+  await expect(page.getByText("$950")).toBeVisible();
+  await expect(page.getByText("$500")).toBeVisible();
+  await expect(page.getByText("$350")).toBeVisible();
+  await expect(page.getByText("$99")).toBeVisible();
+  await expect(page.getByText("/mo")).toBeVisible();
+  await expect(page.getByText("50% upfront / 50% at launch")).toBeVisible();
+  await expect(page.getByText("First local clients", { exact: true })).toBeVisible();
+  await expect(page.getByText(/50% upfront and 50% at launch/)).toBeVisible();
+
+  for (const town of ["Cuyahoga Heights", "Valley View", "Brooklyn Heights", "Independence"]) {
+    await expect(page.getByText(town).first()).toBeVisible();
+  }
+
+  await expect(page.getByRole("heading", { name: /Firefighter\/Paramedic/ })).toBeVisible();
+  await expect(page.getByText(/Reply yes and I'll send a custom 1-page preview/).first()).toBeVisible();
+
+  const profile = page.locator('a[href="https://rickbacci.me"]');
+  expect(await profile.count()).toBeGreaterThan(0);
+  for (const link of await profile.all()) {
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  }
+
+  const mail = page.locator(`a[href="mailto:${EMAIL}"]`);
+  expect(await mail.count()).toBeGreaterThan(0);
+  for (const link of await mail.all()) {
+    await expect(link).toBeVisible();
+  }
+
+  expect(await page.locator('a[href^="tel:"]').count()).toBe(0);
+  const text = await page.locator("body").innerText();
+  expect(text).not.toMatch(PHONE);
+  expect(text).not.toMatch(/testimonial|★★|5-star|trusted by/i);
+
+  const families = await page.evaluate(() => {
+    return [...new Set([...document.fonts].filter((face) => face.status === "loaded").map((face) => face.family))];
+  });
+  expect(families).toContain("Fraunces");
+  expect(families).toContain("Source Sans 3");
+
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expectNoOverflow(page);
+  expectClean(problems);
+});
+
+test("copies the email when clipboard access works", async ({ page, context }) => {
+  const problems = track(page);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Copy Email" }).click();
+  await expect(page.getByRole("status")).toHaveText("Copied");
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  await expect(page.locator("#email-fallback")).toBeHidden();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(EMAIL);
+  await expectNoOverflow(page);
+  expectClean(problems);
+});
+
+test("shows a selectable address when clipboard access fails", async ({ page }) => {
+  const problems = track(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: () => Promise.reject(new Error("clipboard unavailable")),
+      },
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Copy Email" }).click();
+  const field = page.getByLabel("Email address");
+  await expect(field).toBeVisible();
+  await expect(field).toHaveValue(EMAIL);
+  await expect(page.getByRole("status")).toHaveText("Select the address below and copy it.");
+  await expectNoOverflow(page);
+  expectClean(problems);
+});
+
+test("navigation reaches pricing without horizontal overflow", async ({ page }, testInfo) => {
+  const problems = track(page);
+  await page.goto("/");
+  const menu = page.getByRole("button", { name: "Menu" });
+  const pricing = page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Pricing" });
+
+  if (testInfo.project.name === "mobile") {
+    await expect(menu).toBeVisible();
+    await expect(pricing).toBeHidden();
+    await menu.click();
+    await expect(pricing).toBeVisible();
+    await pricing.click();
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
+  } else {
+    await expect(menu).toBeHidden();
+    await expect(pricing).toBeVisible();
+    await pricing.click();
+  }
+
+  await expect(page).toHaveURL(/#pricing/);
+  await expect(page.locator("#pricing")).toBeInViewport();
+  await expectNoOverflow(page);
+  expectClean(problems);
+});
+
+test("stays within the viewport down to a 375px phone", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "width sweep runs once");
+  const problems = track(page);
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [375, 390, 414, 768, 900, 960, 1024, 1100, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(extra, `overflow at ${width}px`).toBeLessThanOrEqual(1);
+  }
+  expectClean(problems);
+});
