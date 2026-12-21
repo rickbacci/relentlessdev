@@ -54,6 +54,12 @@ function send(req, res) {
     return;
   }
 
+  if (pathname.includes("\0")) {
+    res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Bad request");
+    return;
+  }
+
   if (pathname.endsWith("/")) pathname += "index.html";
   const filePath = path.normalize(path.join(root, pathname));
   if (filePath !== root && !filePath.startsWith(root + path.sep)) {
@@ -62,19 +68,26 @@ function send(req, res) {
     return;
   }
 
-  fs.readFile(filePath, (error, data) => {
-    if (error) {
-      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", ...securityHeaders });
-      res.end("Not found");
-      return;
-    }
-    const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, {
-      "Content-Type": types[ext] || "application/octet-stream",
-      ...securityHeaders,
+  try {
+    fs.readFile(filePath, (error, data) => {
+      if (error) {
+        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", ...securityHeaders });
+        res.end("Not found");
+        return;
+      }
+      const ext = path.extname(filePath).toLowerCase();
+      res.writeHead(200, {
+        "Content-Type": types[ext] || "application/octet-stream",
+        ...securityHeaders,
+      });
+      res.end(req.method === "HEAD" ? undefined : data);
     });
-    res.end(req.method === "HEAD" ? undefined : data);
-  });
+  } catch {
+    if (!res.headersSent) {
+      res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Bad request");
+    }
+  }
 }
 
 http.createServer(send).listen(port, "127.0.0.1");

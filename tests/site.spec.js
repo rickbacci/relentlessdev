@@ -177,9 +177,17 @@ test("renders the locked page without errors or overflow", async ({ page }) => {
   expectClean(problems);
 });
 
-test("text on brick backgrounds meets contrast", async ({ page }) => {
+test("text on brick backgrounds meets contrast", async ({ page }, testInfo) => {
   await page.goto("/");
-  const failures = await page.evaluate(() => {
+  const menu = page.getByRole("button", { name: "Menu" });
+  if (testInfo.project.name === "mobile") {
+    await menu.click();
+    await expect(menu).toHaveAttribute("aria-expanded", "true");
+  }
+  const previewLink = page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Free homepage preview" });
+  await expect(previewLink).toBeVisible();
+
+  const report = await page.evaluate(() => {
     const brick = [181, 67, 44];
 
     function parse(color) {
@@ -215,7 +223,16 @@ test("text on brick backgrounds meets contrast", async ({ page }) => {
       return null;
     }
 
-    const failures = [];
+    function measure(element) {
+      const background = backgroundOf(element);
+      const foreground = parse(getComputedStyle(element).color);
+      return {
+        text: element.textContent.trim(),
+        ratio: Number(contrast(foreground.rgb, background).toFixed(2)),
+      };
+    }
+
+    const brickFailures = [];
     for (const element of document.body.querySelectorAll("*")) {
       const text = [...element.childNodes]
         .filter((node) => node.nodeType === Node.TEXT_NODE)
@@ -228,13 +245,42 @@ test("text on brick backgrounds meets contrast", async ({ page }) => {
       const foreground = parse(getComputedStyle(element).color);
       const ratio = contrast(foreground.rgb, background);
       if (ratio < 4.5) {
-        failures.push({ text, ratio: Number(ratio.toFixed(2)), color: getComputedStyle(element).color });
+        brickFailures.push({ text, ratio: Number(ratio.toFixed(2)), color: getComputedStyle(element).color });
       }
     }
-    return failures;
+
+    return {
+      brickFailures,
+      preview: measure(document.querySelector(".links a.btn")),
+      flag: measure(document.querySelector(".flag")),
+      ctas: [...document.querySelectorAll("a.btn:not(.out)")].map(measure),
+      browserLabel: measure(document.querySelector(".wb span:last-child")),
+      photoLabel: measure(document.querySelector(".ph")),
+    };
   });
 
-  expect(failures).toEqual([]);
+  expect(report.brickFailures).toEqual([]);
+  expect(report.preview.text).toBe("Free homepage preview");
+  expect(report.preview.ratio).toBeGreaterThanOrEqual(4.5);
+  expect(report.flag.text).toBe("Front door");
+  expect(report.flag.ratio).toBeGreaterThanOrEqual(4.5);
+  expect(report.ctas.map((item) => item.text)).toEqual(
+    expect.arrayContaining(["Free homepage preview", "Get my free homepage preview"]),
+  );
+  for (const cta of report.ctas) {
+    expect(cta.ratio, cta.text).toBeGreaterThanOrEqual(4.5);
+  }
+  expect(report.browserLabel.text).toBe("your homepage preview");
+  expect(report.browserLabel.ratio).toBeGreaterThanOrEqual(4.5);
+  expect(report.photoLabel.text).toBe("Your photos · your work");
+  expect(report.photoLabel.ratio).toBeGreaterThanOrEqual(4.5);
+});
+
+test("null bytes in the path do not crash the preview server", async ({ request }) => {
+  const bad = await request.get("/%00");
+  expect(bad.status()).toBe(400);
+  const home = await request.get("/");
+  expect(home.status()).toBe(200);
 });
 
 test("copies the email when clipboard access works", async ({ page, context }) => {
