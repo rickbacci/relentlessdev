@@ -49,11 +49,90 @@ async function expectNoOverflow(page) {
 }
 
 test("published assets respond 200", async ({ request }) => {
-  for (const asset of ["/", "/styles.css", "/site.js", "/favicon.svg", "/robots.txt"]) {
+  for (const asset of ["/", "/styles.css", "/site.js", "/favicon.svg", "/robots.txt", "/sitemap.xml", "/llms.txt"]) {
     const response = await request.get(asset);
     expect(response.status(), asset).toBe(200);
     expect((await response.body()).length, asset).toBeGreaterThan(0);
   }
+});
+
+test("robots.txt advertises the sitemap as plain text", async ({ request }) => {
+  const response = await request.get("/robots.txt");
+  expect(response.status()).toBe(200);
+  const type = response.headers()["content-type"] || "";
+  expect(type).toMatch(/text\/plain/);
+  expect(type).not.toMatch(/text\/html/);
+  const body = await response.text();
+  expect(body).not.toMatch(/<!DOCTYPE html>/i);
+  expect(body).toContain("User-agent: *");
+  expect(body).toContain("Allow: /");
+  expect(body).toContain("Sitemap: https://relentlessdev.dev/sitemap.xml");
+});
+
+test("sitemap.xml lists the homepage as XML", async ({ request }) => {
+  const response = await request.get("/sitemap.xml");
+  expect(response.status()).toBe(200);
+  const type = response.headers()["content-type"] || "";
+  expect(type).toMatch(/xml/);
+  expect(type).not.toMatch(/text\/html/);
+  const body = await response.text();
+  expect(body).not.toMatch(/<!DOCTYPE html>/i);
+  expect(body).toContain("<urlset");
+  expect(body).toContain("https://relentlessdev.dev/");
+});
+
+test("llms.txt summarizes the business as plain text", async ({ request }) => {
+  const response = await request.get("/llms.txt");
+  expect(response.status()).toBe(200);
+  const type = response.headers()["content-type"] || "";
+  expect(type).toMatch(/text\/plain/);
+  expect(type).not.toMatch(/text\/html/);
+  const body = await response.text();
+  expect(body).not.toMatch(/<!DOCTYPE html>/i);
+  expect(body).toContain("RelentlessDev");
+  expect(body).toContain("Rick Bacci");
+  expect(body).toContain("$950");
+  expect(body).toContain("$1,200");
+  expect(body).toContain("$500");
+  expect(body).toContain("$350");
+  expect(body).toContain("$99/mo");
+  expect(body).toContain("Monthly Care");
+  expect(body).toContain("Cleveland & Northeast Ohio");
+  expect(body).toContain("rick@relentlessdev.dev");
+  expect(body).toContain("https://relentlessdev.dev");
+});
+
+test("homepage structured data is a ProfessionalService", async ({ page }) => {
+  const problems = track(page);
+  await page.goto("/");
+  const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
+  expect(blocks.length).toBeGreaterThan(0);
+
+  const parsed = blocks.map((block) => JSON.parse(block));
+  const data = parsed.find((item) => item["@type"] === "ProfessionalService");
+  expect(data).toBeTruthy();
+  expect(data.name).toBe("RelentlessDev");
+  expect(data.url).toBe("https://relentlessdev.dev/");
+  expect(data.email).toBe(EMAIL);
+  expect(data.areaServed).toContain("Cleveland & Northeast Ohio");
+  expect(data.founder?.name).toBe("Rick Bacci");
+
+  const offers = data.makesOffer;
+  expect(Array.isArray(offers)).toBe(true);
+  expect(offers.map((offer) => offer.name)).toEqual(
+    expect.arrayContaining(["Local intro rate", "Website Rebuild", "Single-page option", "Quick rescue fix", "Monthly Care"]),
+  );
+  expect(offers.map((offer) => offer.price)).toEqual(expect.arrayContaining(["950", "1200", "500", "350", "99"]));
+
+  const services = data.hasOfferCatalog?.itemListElement?.map((entry) => entry.itemOffered?.name) ?? [];
+  expect(services).toEqual(
+    expect.arrayContaining([
+      "Small-business websites",
+      "Ongoing security patches and backups",
+      "Plain-English practical AI and security help",
+    ]),
+  );
+  expectClean(problems);
 });
 
 test("security headers are present", async ({ request }) => {
@@ -98,6 +177,8 @@ test("public contains only site files", () => {
     "public/site.js",
     "public/favicon.svg",
     "public/robots.txt",
+    "public/sitemap.xml",
+    "public/llms.txt",
     "public/_headers",
   ]) {
     expect(files.some((file) => file.endsWith(required))).toBe(true);
