@@ -1,0 +1,30 @@
+# RelentlessDev
+
+> RelentlessDev, founded by Rick Bacci, builds websites for small businesses and provides ongoing security patches, backups, and plain-English help adopting practical AI tools — no jargon or scare tactics. Based in Cleveland & Northeast Ohio, and happy to meet locally or work remotely anywhere.
+
+## Services
+
+- Small-business websites: fast, mobile-first rebuilds with working quote and contact forms and real HTTPS
+- Custom web apps and Rails tools: internal trackers, quoting tools, customer portals, and Rails 8 apps hosted cleanly
+- Bot-ready data and automation: clean structured data, APIs, and AI workflow automation
+- Ongoing security patches and backups, plus plain-English practical AI and security help — no jargon or scare tactics
+- Monthly Care: ongoing security patches, software and dependency updates, SSL/HTTPS renewal, backups, and uptime monitoring
+
+## Pricing
+
+Flat prices. Website rebuilds are paid 50% upfront and 50% at launch.
+
+- Local intro: $950 for the first local clients (same 3–5 page rebuild; 50% upfront / 50% at launch)
+- Standard website rebuild: $1,200 for a 3–5 page rebuild
+- Single-page option: $500
+- Quick rescue fix: $350
+- Monthly Care: $99/mo
+
+## Area served
+
+Cleveland & Northeast Ohio. Happy to meet locally or work remotely anywhere.
+
+## Contact
+
+- Email: rick@relentlessdev.dev
+- Website: https://relentlessdev.dev
