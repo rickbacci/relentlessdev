@@ -1,0 +1,15 @@
+{
+  "name": "relentlessdev",
+  "private": true,
+  "description": "Static site for RelentlessDev (relentlessdev.dev)",
+  "scripts": {
+    "start": "node tests/static-server.mjs",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
