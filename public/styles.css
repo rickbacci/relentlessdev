@@ -227,11 +227,6 @@ a {
   padding-bottom: 9px;
 }
 
-.top strong {
-  color: var(--amber);
-  font-weight: 600;
-}
-
 .nav {
   display: flex;
   flex-wrap: wrap;

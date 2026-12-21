@@ -114,13 +114,15 @@ test("renders the locked page without errors or overflow", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => document.fonts.ready);
 
-  await expect(page).toHaveTitle(/RelentlessDev — Websites, Security & Practical AI for Northeast Ohio Small Businesses/);
-  await expect(page).not.toHaveTitle(/Cuyahoga Heights|Valley View|Brooklyn Heights|Independence/);
+  await expect(page).toHaveTitle(/RelentlessDev — Websites, Security & Practical AI for Cleveland & Northeast Ohio/);
+  await expect(page).not.toHaveTitle(/Greater Cleveland|Cuyahoga Heights|Valley View|Brooklyn Heights|Independence/);
   const description = await page.locator('meta[name="description"]').getAttribute("content");
   const ogDescription = await page.locator('meta[property="og:description"]').getAttribute("content");
   for (const copy of [description, ogDescription]) {
-    expect(copy).toMatch(/Greater Cleveland/);
-    expect(copy).toMatch(/Northeast Ohio/);
+    expect(copy).toMatch(/Cleveland & Northeast Ohio/);
+    expect(copy).not.toMatch(/Greater Cleveland/);
+    expect(copy).toMatch(/happy to meet locally or work remotely anywhere/i);
+    expect(copy).toMatch(/ongoing security patches, backups, and plain-English help adopting practical AI tools — no jargon or scare tactics/i);
     expect(copy).not.toMatch(/Cuyahoga Heights|Valley View|Brooklyn Heights|Independence/);
   }
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://relentlessdev.dev/");
@@ -148,10 +150,15 @@ test("renders the locked page without errors or overflow", async ({ page }) => {
 
   await expect(page.locator(".corridor, .town, .dot")).toHaveCount(0);
   await expect(page.getByText(/proudly serving/i)).toHaveCount(0);
-  await expect(page.getByText("Greater Cleveland & Northeast Ohio").first()).toBeVisible();
-  await expect(page.getByText(/Serving Greater Cleveland and Northeast Ohio/)).toBeVisible();
-  await expect(page.getByText("Local to Greater Cleveland and Northeast Ohio")).toBeVisible();
+  await expect(page.locator(".top")).not.toContainText(/Cleveland|Cuyahoga|Valley View|Brooklyn Heights|Independence/);
+  await expect(page.locator(".lead")).toContainText("Cleveland & Northeast Ohio");
+  await expect(page.locator(".lead")).toContainText("happy to meet locally or work remotely anywhere");
+  await expect(page.locator("footer")).toContainText("Cleveland & Northeast Ohio");
+  await expect(page.locator("footer")).not.toContainText(/Valley View|Brooklyn Heights|Independence|Cuyahoga|Greater Cleveland/);
+  await expect(page.locator(".checks")).toContainText("Happy to meet locally or work remotely anywhere");
 
+  const plainHelp = "ongoing security patches, backups, and plain-English help adopting practical AI tools — no jargon or scare tactics";
+  await expect(page.locator("#security")).toContainText(plainHelp);
   await expect(page.getByRole("heading", { name: /Plain-English help with security and AI/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Website & account security basics" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Safe, practical AI guidance" })).toBeVisible();
@@ -163,15 +170,19 @@ test("renders the locked page without errors or overflow", async ({ page }) => {
 
   const care = page.getByRole("rowheader", { name: /Monthly Care/ });
   await expect(care).toBeVisible();
-  await expect(care).toContainText(/locked down/);
   await expect(page.getByText("Ongoing security patches, software and dependency updates, SSL/HTTPS renewal, backups, and uptime monitoring")).toBeVisible();
 
   const html = await page.content();
-  for (const town of ["Valley View", "Brooklyn Heights", "Independence"]) {
+  for (const town of ["Valley View", "Brooklyn Heights", "Independence", "Greater Cleveland"]) {
     expect(html, town).not.toContain(town);
   }
   expect(html).not.toContain("corridor");
   expect(html).not.toContain("Proudly serving");
+  const bodyText = await page.locator("body").innerText();
+  const visibleTowns = ["Cuyahoga Heights", "Valley View", "Brooklyn Heights", "Independence"].filter((town) =>
+    bodyText.includes(town),
+  );
+  expect(visibleTowns).toEqual(["Cuyahoga Heights"]);
 
   await expect(page.getByRole("heading", { name: /Cuyahoga Heights Firefighter\/Paramedic/ })).toBeVisible();
   await expect(page.getByText(/Reply yes and I'll send a custom 1-page preview/).first()).toBeVisible();
