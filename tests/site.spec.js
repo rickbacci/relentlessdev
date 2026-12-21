@@ -177,6 +177,66 @@ test("renders the locked page without errors or overflow", async ({ page }) => {
   expectClean(problems);
 });
 
+test("text on brick backgrounds meets contrast", async ({ page }) => {
+  await page.goto("/");
+  const failures = await page.evaluate(() => {
+    const brick = [181, 67, 44];
+
+    function parse(color) {
+      const match = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+      if (!match) return null;
+      return {
+        rgb: [Number(match[1]), Number(match[2]), Number(match[3])],
+        alpha: match[4] === undefined ? 1 : Number(match[4]),
+      };
+    }
+
+    function luminance(rgb) {
+      const channels = rgb.map((channel) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+    }
+
+    function contrast(foreground, background) {
+      const lighter = Math.max(luminance(foreground), luminance(background));
+      const darker = Math.min(luminance(foreground), luminance(background));
+      return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    function backgroundOf(element) {
+      let node = element;
+      while (node) {
+        const parsed = parse(getComputedStyle(node).backgroundColor);
+        if (parsed && parsed.alpha > 0.9) return parsed.rgb;
+        node = node.parentElement;
+      }
+      return null;
+    }
+
+    const failures = [];
+    for (const element of document.body.querySelectorAll("*")) {
+      const text = [...element.childNodes]
+        .filter((node) => node.nodeType === Node.TEXT_NODE)
+        .map((node) => node.textContent.trim())
+        .filter(Boolean)
+        .join(" ");
+      if (!text) continue;
+      const background = backgroundOf(element);
+      if (!background || background.some((channel, index) => Math.abs(channel - brick[index]) > 2)) continue;
+      const foreground = parse(getComputedStyle(element).color);
+      const ratio = contrast(foreground.rgb, background);
+      if (ratio < 4.5) {
+        failures.push({ text, ratio: Number(ratio.toFixed(2)), color: getComputedStyle(element).color });
+      }
+    }
+    return failures;
+  });
+
+  expect(failures).toEqual([]);
+});
+
 test("copies the email when clipboard access works", async ({ page, context }) => {
   const problems = track(page);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);

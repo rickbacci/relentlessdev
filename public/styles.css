@@ -347,6 +347,11 @@ a {
   color: var(--brick);
 }
 
+.links a.btn,
+.links a.btn:hover {
+  color: var(--white);
+}
+
 .btn {
   display: inline-block;
   background: var(--brick);
@@ -766,6 +771,10 @@ a {
 
 .card.front > p {
   color: var(--body);
+}
+
+.card.front > p.flag {
+  color: var(--white);
 }
 
 .flag {
