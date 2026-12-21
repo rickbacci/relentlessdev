@@ -1,6 +1,6 @@
 # RelentlessDev
 
-Local business website and tool modernization for Cuyahoga Heights, Valley View, Brooklyn Heights, and Independence, Ohio.
+Websites, security updates, and practical AI help for small businesses in Greater Cleveland and Northeast Ohio.
 
 The production site is the static files in `public/`. On Cloudflare Pages, leave the build command empty and set the output directory to `public`.
 

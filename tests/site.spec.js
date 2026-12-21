@@ -114,11 +114,17 @@ test("renders the locked page without errors or overflow", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => document.fonts.ready);
 
-  await expect(page).toHaveTitle(/RelentlessDev/);
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /.+/);
+  await expect(page).toHaveTitle(/RelentlessDev — Websites, Security & Practical AI for Northeast Ohio Small Businesses/);
+  await expect(page).not.toHaveTitle(/Cuyahoga Heights|Valley View|Brooklyn Heights|Independence/);
+  const description = await page.locator('meta[name="description"]').getAttribute("content");
+  const ogDescription = await page.locator('meta[property="og:description"]').getAttribute("content");
+  for (const copy of [description, ogDescription]) {
+    expect(copy).toMatch(/Greater Cleveland/);
+    expect(copy).toMatch(/Northeast Ohio/);
+    expect(copy).not.toMatch(/Cuyahoga Heights|Valley View|Brooklyn Heights|Independence/);
+  }
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://relentlessdev.dev/");
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", /.+/);
-  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", /.+/);
   await expect(page.locator('meta[property="og:type"]')).toHaveAttribute("content", "website");
   await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", "https://relentlessdev.dev/");
 
@@ -140,11 +146,34 @@ test("renders the locked page without errors or overflow", async ({ page }) => {
   await expect(page.getByText("First local clients", { exact: true })).toBeVisible();
   await expect(page.getByText(/50% upfront and 50% at launch/)).toBeVisible();
 
-  for (const town of ["Cuyahoga Heights", "Valley View", "Brooklyn Heights", "Independence"]) {
-    await expect(page.getByText(town).first()).toBeVisible();
-  }
+  await expect(page.locator(".corridor, .town, .dot")).toHaveCount(0);
+  await expect(page.getByText(/proudly serving/i)).toHaveCount(0);
+  await expect(page.getByText("Greater Cleveland & Northeast Ohio").first()).toBeVisible();
+  await expect(page.getByText(/Serving Greater Cleveland and Northeast Ohio/)).toBeVisible();
+  await expect(page.getByText("Local to Greater Cleveland and Northeast Ohio")).toBeVisible();
 
-  await expect(page.getByRole("heading", { name: /Firefighter\/Paramedic/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Plain-English help with security and AI/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Website & account security basics" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Safe, practical AI guidance" })).toBeVisible();
+  await expect(page.getByText(/Tighten SSL, DNS, and email security/)).toBeVisible();
+  await expect(page.getByText(/Lock down logins and backups/)).toBeVisible();
+  await expect(page.getByText(/spam and phishing risk/)).toBeVisible();
+  await expect(page.getByText(/where AI saves time — and where it doesn't/)).toBeVisible();
+  await expect(page.getByText(/without exposing customer data or getting locked into bloated subscriptions/)).toBeVisible();
+
+  const care = page.getByRole("rowheader", { name: /Monthly Care/ });
+  await expect(care).toBeVisible();
+  await expect(care).toContainText(/locked down/);
+  await expect(page.getByText("Ongoing security patches, software and dependency updates, SSL/HTTPS renewal, backups, and uptime monitoring")).toBeVisible();
+
+  const html = await page.content();
+  for (const town of ["Valley View", "Brooklyn Heights", "Independence"]) {
+    expect(html, town).not.toContain(town);
+  }
+  expect(html).not.toContain("corridor");
+  expect(html).not.toContain("Proudly serving");
+
+  await expect(page.getByRole("heading", { name: /Cuyahoga Heights Firefighter\/Paramedic/ })).toBeVisible();
   await expect(page.getByText(/Reply yes and I'll send a custom 1-page preview/).first()).toBeVisible();
 
   const profile = page.locator('a[href="https://rickbacci.me"]');

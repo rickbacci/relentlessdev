@@ -132,7 +132,6 @@ h2,
 .sample-title,
 .brand-name,
 .amt,
-.town,
 .monogram,
 .mail-link,
 .stamp strong {
@@ -598,43 +597,6 @@ a {
   margin-bottom: 2px;
 }
 
-.corridor {
-  background: var(--sand);
-  border-top: 1px solid var(--sand-line);
-  border-bottom: 1px solid var(--sand-line);
-}
-
-.corridor-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px 14px;
-  padding-top: 18px;
-  padding-bottom: 18px;
-}
-
-.lbl {
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--stone);
-}
-
-.town {
-  font-size: clamp(1.2rem, 2vw, 1.375rem);
-  color: var(--ink);
-}
-
-.dot {
-  width: 8px;
-  height: 8px;
-  background: var(--brick);
-  transform: rotate(45deg);
-  flex: 0 0 auto;
-}
-
 .section {
   padding: 64px 0;
 }
@@ -648,6 +610,21 @@ a {
   margin: 14px auto 0;
   max-width: 40rem;
   font-size: 1.0625rem;
+}
+
+.band {
+  background: var(--sand);
+  border-top: 1px solid var(--sand-line);
+  border-bottom: 1px solid var(--sand-line);
+}
+
+.pair {
+  display: grid;
+  gap: 16px;
+}
+
+.pair .fix > p {
+  margin-bottom: 0;
 }
 
 .fixes {
@@ -1193,7 +1170,8 @@ a {
 
   .fixes,
   .cards,
-  .checks {
+  .checks,
+  .pair {
     gap: 24px;
   }
 
@@ -1240,6 +1218,10 @@ a {
   .fixes,
   .cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .card.front {
@@ -1418,7 +1400,7 @@ a {
   .services,
   .footer,
   .founder,
-  .corridor {
+  .band {
     background: #fff;
     color: #000;
   }
