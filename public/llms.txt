@@ -8,7 +8,7 @@
 - Custom web apps and Rails tools: internal trackers, quoting tools, customer portals, and Rails 8 apps hosted cleanly
 - Bot-ready data and automation: clean structured data, APIs, and AI workflow automation
 - Ongoing security patches and backups, plus plain-English practical AI and security help — no jargon or scare tactics
-- Monthly Care: ongoing security patches, software and dependency updates, SSL/HTTPS renewal, backups, and uptime monitoring
+- Monthly Care: Up to 30 minutes of small changes each month, like new hours, photos or prices. I test your quote form every month, monitor your site around the clock, and get to work if it goes down. Security updates, HTTPS renewal and backups are included. Unused time doesn't roll over, and custom web apps are quoted separately.
 
 ## Pricing
 

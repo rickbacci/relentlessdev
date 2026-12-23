@@ -251,7 +251,7 @@ test("renders the locked page without errors or overflow", async ({ page }) => {
 
   const care = page.getByRole("rowheader", { name: /Monthly Care/ });
   await expect(care).toBeVisible();
-  await expect(page.getByText("Ongoing security patches, software and dependency updates, SSL/HTTPS renewal, backups, and uptime monitoring")).toBeVisible();
+  await expect(page.getByText("Up to 30 minutes of small changes each month, like new hours, photos or prices. I test your quote form every month, monitor your site around the clock, and get to work if it goes down. Security updates, HTTPS renewal and backups are included. Unused time doesn't roll over, and custom web apps are quoted separately.")).toBeVisible();
 
   const html = await page.content();
   for (const town of ["Valley View", "Brooklyn Heights", "Independence", "Greater Cleveland"]) {
